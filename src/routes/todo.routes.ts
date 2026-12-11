@@ -3,9 +3,10 @@ import { getBlockers } from "./todoDependenciesRoutes.ts";
 import { subtaskRouter } from "./subtask.routes.ts";
 import { db } from "../db/index.ts";
 import { todos } from "../db/schemas/todos.ts";
+import { lists } from "../db/schemas/lists.ts";
 import { getScope } from "../middleware/scopeMiddleware.ts";
 import { scopedWhere } from "../middleware/scopeMiddleware.ts";
-import { eq, isNull, desc } from "drizzle-orm";
+import { eq, isNull, isNotNull, desc } from "drizzle-orm";
 
 const todoRouter = express.Router();
 
@@ -39,7 +40,7 @@ todoRouter.get("/", async (req, res) => {
 todoRouter.post("/", async (req, res) => {
     try {
         const { userId } = getScope(req);
-        const { title, description } = req.body;
+        const { title, description, listId } = req.body ?? {};
 
         // Validate title
         if (!title || typeof title !== "string" || !title.trim()) {
@@ -48,12 +49,66 @@ todoRouter.post("/", async (req, res) => {
             });
         }
 
+        // Validate description
+        if (
+            description !== undefined &&
+            description !== null &&
+            typeof description !== "string"
+        ) {
+            return res.status(400).json({
+                message: "Description must be a string or null"
+            });
+        }
+
+        // Validate listId
+        let validatedListId: string | null = null;
+
+        if (listId !== undefined && listId !== null) {
+            const uuidPattern =
+                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+            if (
+                typeof listId !== "string" ||
+                !uuidPattern.test(listId)
+            ) {
+                return res.status(400).json({
+                    message: "Invalid listId"
+                });
+            }
+
+            // Confirm that the list belongs to the logged-in user
+            const [existingList] = await db
+                .select()
+                .from(lists)
+                .where(
+                    scopedWhere(
+                        req,
+                        lists.ownerId,
+                        eq(lists.id, listId)
+                    )
+                )
+                .limit(1);
+
+            if (!existingList) {
+                return res.status(404).json({
+                    message: "List not found"
+                });
+            }
+
+            validatedListId = listId;
+        }
+
         // Create todo
-        const [newTodo] = await db.insert(todos)
+        const [newTodo] = await db
+            .insert(todos)
             .values({
                 userId,
                 title: title.trim(),
-                description: description?.trim() || null
+                description:
+                    typeof description === "string"
+                        ? description.trim() || null
+                        : null,
+                listId: validatedListId
             })
             .returning();
 
@@ -67,6 +122,35 @@ todoRouter.post("/", async (req, res) => {
 
         return res.status(500).json({
             message: "Failed to create todo"
+        });
+    }
+});
+
+// GET all deleted todos (Trash)
+todoRouter.get("/trash", async (req, res) => {
+    try {
+        const trashedTodos = await db
+            .select()
+            .from(todos)
+            .where(
+                scopedWhere(
+                    req,
+                    todos.userId,
+                    isNotNull(todos.deletedAt)
+                )
+            )
+            .orderBy(desc(todos.deletedAt));
+
+        return res.status(200).json({
+            message: "Trash retrieved successfully",
+            data: trashedTodos
+        });
+
+    } catch (error) {
+        console.error("Error retrieving trash:", error);
+
+        return res.status(500).json({
+            message: "Failed to retrieve trash"
         });
     }
 });

@@ -2,6 +2,8 @@ import express from "express";
 import { db } from "../db/index.ts";
 import { lists } from "../db/schemas/lists.ts";
 import { todos } from "../db/schemas/todos.ts";
+import { listMembers } from "../db/schemas/listMembers.ts";
+import { users } from "../db/schemas/users.ts";
 import { eq, isNull, desc } from "drizzle-orm";
 import { scopedWhere, getScope } from "../middleware/scopeMiddleware.ts";
 
@@ -84,6 +86,146 @@ listRouter.post("/", async (req, res) => {
 
         return res.status(500).json({
             message: "Failed to create list"
+        });
+    }
+});
+
+// Get all members of a list
+listRouter.get("/:listId/members", async (req, res) => {
+    try {
+        const { listId } = req.params;
+
+        // Check that the list belongs to the logged-in user
+        const [list] = await db
+            .select()
+            .from(lists)
+            .where(
+                scopedWhere(
+                    req,
+                    lists.ownerId,
+                    eq(lists.id, listId)
+                )
+            )
+            .limit(1);
+
+        if (!list) {
+            return res.status(404).json({
+                message: "List not found"
+            });
+        }
+
+        // Retrieve list members
+        const members = await db
+            .select({
+                id: users.id,
+                username: users.username,
+                email: users.email,
+                joinedAt: listMembers.createdAt
+            })
+            .from(listMembers)
+            .innerJoin(users, eq(listMembers.userId, users.id))
+            .where(eq(listMembers.listId, listId));
+
+        return res.status(200).json({
+            message: "List members retrieved successfully",
+            data: members
+        });
+
+    } catch (error) {
+        console.error("Error retrieving list members:", error);
+
+        return res.status(500).json({
+            message: "Failed to retrieve list members"
+        });
+    }
+});
+
+// Add a member to a list
+listRouter.post("/:listId/members", async (req, res) => {
+    try {
+        const { listId } = req.params;
+        const { userId } = req.body ?? {};
+
+        // Validate userId
+        const uuidPattern =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+        if (typeof userId !== "string" || !uuidPattern.test(userId)) {
+            return res.status(400).json({
+                message: "A valid userId is required"
+            });
+        }
+
+        // Check that the list belongs to the logged-in user
+        const [list] = await db
+            .select()
+            .from(lists)
+            .where(
+                scopedWhere(
+                    req,
+                    lists.ownerId,
+                    eq(lists.id, listId)
+                )
+            )
+            .limit(1);
+
+        if (!list) {
+            return res.status(404).json({
+                message: "List not found"
+            });
+        }
+
+        // Prevent adding the list owner as a member
+        if (list.ownerId === userId) {
+            return res.status(400).json({
+                message: "The list owner is already the owner of this list"
+            });
+        }
+
+        // Check that the user exists
+        const [memberUser] = await db
+            .select()
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+
+        if (!memberUser) {
+            return res.status(404).json({
+                message: "User not found"
+            });
+        }
+
+        // Add the user to the list
+        const [newMember] = await db
+            .insert(listMembers)
+            .values({
+                listId,
+                userId
+            })
+            .onConflictDoNothing()
+            .returning();
+
+        if (!newMember) {
+            return res.status(409).json({
+                message: "User is already a member of this list"
+            });
+        }
+
+        return res.status(201).json({
+            message: "Member added to list successfully",
+            data: {
+                id: memberUser.id,
+                username: memberUser.username,
+                email: memberUser.email,
+                joinedAt: newMember.createdAt
+            }
+        });
+
+    } catch (error) {
+        console.error("Error adding list member:", error);
+
+        return res.status(500).json({
+            message: "Failed to add member to list"
         });
     }
 });
