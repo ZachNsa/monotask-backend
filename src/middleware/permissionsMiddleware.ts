@@ -19,6 +19,10 @@ declare global {
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
 // THE single place that decides "may this user do this action on this item?".
 // Right now the rule is simple: the owner may do everything, nobody else may
 // do anything. If the team later adds shared todos or roles (editor/viewer,
@@ -85,6 +89,18 @@ export function requirePermission(options: PermissionOptions) {
   };
 }
 
+// Put this right after requirePermission to treat soft-deleted rows as "not found".
+// A soft-deleted row is one whose "deletedAt" is filled in (the todos table does this).
+export function rejectSoftDeleted(key = "deletedAt") {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.resource && req.resource[key]) {
+      return res.status(404).json({ error: "Not found" });
+    }
+    next();
+    return;
+  };
+}
+
 // Use inside the route handler to read the approved row.
 export function getResource<T = Record<string, unknown>>(req: Request): T {
   if (!req.resource) {
@@ -92,3 +108,6 @@ export function getResource<T = Record<string, unknown>>(req: Request): T {
   }
   return req.resource as T;
 }
+
+
+

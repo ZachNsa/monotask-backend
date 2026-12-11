@@ -8,6 +8,7 @@
     "module": "nodenext",
     "target": "esnext",
     "types": ["node"],
+    "typeRoots": ["./node_modules/@types"],
 
     // Stricter Typechecking Options
     "noUncheckedIndexedAccess": true,
@@ -31,6 +32,6 @@
     "skipLibCheck": true,
     "noEmit": true
   }, 
-  "include": ["src/**/*.ts", "src/**/*.tsx"],
+  "include": ["src/**/*.ts", "src/**/*.tsx","drizzle.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

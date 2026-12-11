@@ -1,8 +1,8 @@
-
 import {
     pgTable,
     serial,
     integer,
+    uuid,
     varchar,
     timestamp,
     uuid
@@ -13,9 +13,7 @@ import { todos } from "./todos.ts";
 export const attachments = pgTable("attachments", {
     id: serial("id").primaryKey(),
 
-    todoId: uuid("todo_id")
-        .notNull()
-        .references(() => todos.id),
+    todoId: uuid("todo_id").notNull().references(() => todos.id, { onDelete: "cascade" }),
 
     fileName: varchar("file_name", { length: 255 }).notNull(),
 
