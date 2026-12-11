@@ -1,5 +1,5 @@
 import express from "express";
-import { asc, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
+import { asc, desc, eq, gt, lt, isNotNull, isNull } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { todos, todoSnoozes } from "../db/schemas/index.ts";
 import type { Todo } from "../db/schemas/index.ts";
@@ -33,6 +33,43 @@ todoActionsRouter.get("/archived", async (req, res) => {
     .orderBy(desc(todos.archivedAt));
   return res.json({ todos: rows });
 });
+
+
+// GET /api/todos/overdue : my overdue, incomplete, active todos
+todoActionsRouter.get("/overdue", async (req, res) => {
+  try {
+    const now = new Date();
+
+    const rows = await db
+      .select()
+      .from(todos)
+      .where(
+        scopedWhere(
+          req,
+          todos.userId,
+          lt(todos.dueDate, now),
+          eq(todos.completed, false),
+          isNull(todos.archivedAt),
+          isNull(todos.deletedAt)
+        )
+      )
+      .orderBy(asc(todos.dueDate));
+
+    return res.status(200).json({
+      message: "Overdue todos retrieved successfully",
+      total: rows.length,
+      todos: rows
+    });
+
+  } catch (error) {
+    console.error("Error retrieving overdue todos:", error);
+
+    return res.status(500).json({
+      message: "Failed to retrieve overdue todos"
+    });
+  }
+});
+
 
 // GET /api/todos/snoozed  : my todos that are snoozed right now, waking soonest first
 todoActionsRouter.get("/snoozed", async (req, res) => {

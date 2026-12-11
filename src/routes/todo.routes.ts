@@ -1,4 +1,5 @@
 import express from "express";
+import { getBlockers } from "./todoDependenciesRoutes.ts";
 import { subtaskRouter } from "./subtask.routes.ts";
 import { db } from "../db/index.ts";
 import { todos } from "../db/schemas/todos.ts";
@@ -220,6 +221,8 @@ todoRouter.patch("/:id", async (req, res) => {
 });
 
 // Toggle todo completion
+
+// Toggle todo completion
 todoRouter.patch("/:id/toggle", async (req, res) => {
     try {
         const { id } = req.params;
@@ -247,7 +250,20 @@ todoRouter.patch("/:id/toggle", async (req, res) => {
         // Reverse the current completion status
         const completed = !todo.completed;
 
-        // Update the todo
+        // Only check dependencies when trying to COMPLETE a todo.
+        // Unchecking an already completed todo should still be allowed.
+        if (completed) {
+            const blockers = await getBlockers(todo.id);
+
+            if (blockers.length > 0) {
+                return res.status(409).json({
+                    message: "This todo cannot be completed because it has unfinished dependencies.",
+                    blockers
+                });
+            }
+        }
+
+        // Update the todo after dependency validation
         const [updatedTodo] = await db
             .update(todos)
             .set({
