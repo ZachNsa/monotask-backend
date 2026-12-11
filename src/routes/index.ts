@@ -32,13 +32,14 @@ router.get("/protected", (req, res) => {
 router.use("/todos", todoActionsRouter);
 router.use("/todos", todoDependenciesRouter);
 
+router.use("/todos", exportImportRouter);
 
 // Todo routes
 router.use("/todos", todoRouter);
 // List routes
 router.use("/lists", listRouter);
 
-router.use("/todos", exportImportRouter);
+
 router.use("/todos", timerRouter);
 
 router.use("/todos", uploadRouter);
