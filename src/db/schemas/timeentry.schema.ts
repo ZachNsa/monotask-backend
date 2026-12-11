@@ -1,12 +1,10 @@
-import { todos } from "./todos.ts";
 import {
     pgTable,
     serial,
     integer,
     uuid,
     text,
-    timestamp,
-    uuid
+    timestamp
 } from "drizzle-orm/pg-core";
 
 import { todos } from "./todos.ts";

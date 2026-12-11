@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { mkdirSync } from "fs";
 import { unlink } from "fs/promises";
 import path from "path";
+import os from "os";
 import { and, eq } from "drizzle-orm";
 
 import { db } from "../db/index.ts";
@@ -14,7 +15,7 @@ import { getScope } from "../middleware/scopeMiddleware.ts";
 const uploadRouter = Router();
 
 const uploadDirectory = path.join(
-    process.cwd(),
+    os.tmpdir(),
     "uploads",
     "attachments"
 );

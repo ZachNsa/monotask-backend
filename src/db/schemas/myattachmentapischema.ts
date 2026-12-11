@@ -4,8 +4,7 @@ import {
     integer,
     uuid,
     varchar,
-    timestamp,
-    uuid
+    timestamp
 } from "drizzle-orm/pg-core";
 
 import { todos } from "./todos.ts";

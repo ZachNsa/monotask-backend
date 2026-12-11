@@ -12,7 +12,7 @@ import uploadRouter from "./uploaddoc.ts";
 
 export const router = express.Router();
 
-router.get("/health", (req, res) => {
+router.get("/health", (_req, res) => {
     return res.json({
         ok: true
     })

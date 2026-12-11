@@ -1,4 +1,5 @@
 import { users } from "./users.ts";
+import { lists } from "./lists.ts";
 import {
   pgTable,
   uuid,
@@ -11,7 +12,7 @@ import {
 export const todos = pgTable("todos", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").notNull().references(() => users.id),
-  listId: uuid("list_id"),
+  listId: uuid("list_id").references(() => lists.id, { onDelete: "set null" }),
   assigneeId: uuid("assignee_id").references(() => users.id),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
